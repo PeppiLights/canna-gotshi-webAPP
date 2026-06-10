@@ -1,0 +1,6 @@
+{
+  "name": "canna°gotshi",
+  "description": "Züchte deine eigene virtuelle Cannabis-Legende im fesselnden Tamagotchi-Stil mit einem integrierten, intelligenten KI-Growcoach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

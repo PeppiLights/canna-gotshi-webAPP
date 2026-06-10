@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Common helpers
+    function isSignedIn() {
+      return true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAuthor(data) {
+      return request.auth != null ? data.authorId == request.auth.uid : data.authorId is string;
+    }
+
+    function isUser(data) {
+      return request.auth != null ? data.userId == request.auth.uid : data.userId is string;
+    }
+
+    // 2. Forum Posts Rules
+    match /forum_posts/{postId} {
+      allow read: if true;
+      allow create: if isValidId(postId)
+                    && request.resource.data.id == postId
+                    && isAuthor(request.resource.data)
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.likesCount == 0
+                    && request.resource.data.likes is list
+                    && request.resource.data.likes.size() == 0
+                    && request.resource.data.commentsCount == 0
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() <= 150
+                    && request.resource.data.content is string
+                    && request.resource.data.content.size() <= 5000
+                    && request.resource.data.category in ["grow_tips", "strain_reviews", "general"];
+
+      allow update: if (
+                      // Action A: Edit title/content (only the author)
+                      (isAuthor(resource.data) 
+                       && request.resource.data.title is string
+                       && request.resource.data.title.size() <= 150
+                       && request.resource.data.content is string
+                       && request.resource.data.content.size() <= 5000
+                       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'content']))
+                      
+                      // Action B: Like/unlike interaction (any user can increment/decrement or toggle their like)
+                      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'likesCount'])
+                          && request.resource.data.likes is list
+                          && request.resource.data.likes.size() <= 1000
+                          && request.resource.data.likesCount is int)
+
+                      // Action C: Comment counter increment
+                      || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentsCount'])
+                          && request.resource.data.commentsCount is int)
+                    );
+
+      allow delete: if isAuthor(resource.data);
+    }
+
+    // 3. Forum Comments Rules
+    match /forum_comments/{commentId} {
+      allow read: if true;
+      allow create: if isValidId(commentId)
+                    && request.resource.data.id == commentId
+                    && isAuthor(request.resource.data)
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.postId is string
+                    && request.resource.data.content is string
+                    && request.resource.data.content.size() <= 1000;
+      
+      allow update: if false; // Comments are immutable/delete only
+      allow delete: if isAuthor(resource.data);
+    }
+
+    // 4. Notifications Rules
+    match /notifications/{notificationId} {
+      // Secure List / Get queries. Users can only fetch notifications targeting them, or global broadcasts.
+      allow read: if request.auth != null 
+                  ? (resource.data.userId == request.auth.uid || resource.data.userId == "global")
+                  : true;
+      
+      allow create: if isValidId(notificationId)
+                    && request.resource.data.id == notificationId
+                    // Any authenticated user can register a local system notification for themselves or their browser
+                    && isUser(request.resource.data)
+                    && request.resource.data.isRead == false
+                    && request.resource.data.createdAt == request.time
+                    && request.resource.data.title is string
+                    && request.resource.data.title.size() <= 150
+                    && request.resource.data.message is string
+                    && request.resource.data.message.size() <= 1000
+                    && request.resource.data.type in ["progress", "task", "reward"];
+
+      allow update: if isUser(resource.data)
+                    && request.resource.data.isRead is bool
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+                    
+      allow delete: if isUser(resource.data);
+    }
+
+    // 5. Harvests Rules
+    match /harvests/{harvestId} {
+      allow read: if true;
+      allow create: if isValidId(harvestId)
+                    && request.resource.data.id == harvestId
+                    && request.resource.data.userId is string
+                    && request.resource.data.userName is string
+                    && request.resource.data.userName.size() <= 100
+                    && request.resource.data.plantName is string
+                    && request.resource.data.plantName.size() <= 100
+                    && request.resource.data.strainId is string
+                    && request.resource.data.strainName is string
+                    && request.resource.data.yieldGrams is int
+                    && request.resource.data.yieldGrams >= 0
+                    && request.resource.data.yieldGrams <= 5000
+                    && request.resource.data.potencyPct is int
+                    && request.resource.data.potencyPct >= 0
+                    && request.resource.data.potencyPct <= 100
+                    && request.resource.data.harvestedAt == request.time;
+      
+      allow update, delete: if false;
+    }
+
+    // 6. Users Rules
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

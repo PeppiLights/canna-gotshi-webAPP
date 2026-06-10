@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "User": {
+      "title": "Cultivator User Profile",
+      "description": "Secure user profile and saved game data for a registered cultivator",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier matching the auth UID" },
+        "email": { "type": "string", "description": "Email address of the cultivator" },
+        "nickname": { "type": "string", "description": "Display name of the cultivator" },
+        "favoriteStrain": { "type": "string", "description": "Indicated favorite strain preference" },
+        "bio": { "type": "string", "description": "Personal biography or motto" },
+        "avatarSeed": { "type": "string", "description": "Selected avatar seed" },
+        "totalHarvests": { "type": "integer", "description": "Number of successfully harvested crops" },
+        "totalYield": { "type": "integer", "description": "Cumulative yield in grams harvested" },
+        "coins": { "type": "integer", "description": "In-game coins balance" },
+        "xp": { "type": "integer", "description": "Lifetime XP" },
+        "streakDays": { "type": "integer", "description": "Daily reward streaks count" },
+        "lastLoginDate": { "type": "string", "description": "Date of the last claimed login reward" },
+        "savedGame": { "type": "object", "description": "Serialized save data, including current plant attributes and achievements" },
+        "preferences": { "type": "object", "description": "User preferences including soundtrack and sound settings" }
+      },
+      "required": ["id", "email", "nickname", "favoriteStrain", "avatarSeed"]
+    },
+    "Post": {
+      "title": "Forum Post",
+      "description": "A user-submitted post in the community forum",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier of the post" },
+        "title": { "type": "string", "description": "Title of the post" },
+        "content": { "type": "string", "description": "Markdown-supported text content" },
+        "authorId": { "type": "string", "description": "The UID of the creator" },
+        "authorName": { "type": "string", "description": "Züchter-Nickname or display name" },
+        "category": { "type": "string", "enum": ["grow_tips", "strain_reviews", "general"], "description": "Category selection" },
+        "likesCount": { "type": "integer", "description": "Current upvotes count" },
+        "likes": { "type": "array", "description": "Array of user UIDs who high-fived/liked this post" },
+        "commentsCount": { "type": "integer", "description": "Derived comments count" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["id", "title", "content", "authorId", "authorName", "category", "likesCount", "likes", "commentsCount", "createdAt"]
+    },
+    "Comment": {
+      "title": "Post Comment",
+      "description": "A comment left on a forum post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier of the comment" },
+        "postId": { "type": "string", "description": "References parent post ID" },
+        "content": { "type": "string", "description": "Text content of the comment" },
+        "authorId": { "type": "string", "description": "UID of the author" },
+        "authorName": { "type": "string", "description": "Nickname of the author" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation timestamp" }
+      },
+      "required": ["id", "postId", "content", "authorId", "authorName", "createdAt"]
+    },
+    "Notification": {
+      "title": "User Notification",
+      "description": "Push or in-app notification about plants, growth, or milestones",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier" },
+        "userId": { "type": "string", "description": "Scoped receiver's ID (or 'global' for site-wide)" },
+        "title": { "type": "string", "description": "Heading text" },
+        "message": { "type": "string", "description": "Informative message text" },
+        "type": { "type": "string", "enum": ["progress", "task", "reward"], "description": "Alert classification type" },
+        "isRead": { "type": "boolean", "description": "Read badge status flag" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Alert creation timestamp" }
+      },
+      "required": ["id", "userId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "Harvest": {
+      "title": "Virtual Harvest Record",
+      "description": "A successful plant harvest score registered by a player",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier of the harvest record" },
+        "userId": { "type": "string", "description": "UID of the player" },
+        "userName": { "type": "string", "description": "Nickname or guest display name of the cultivator" },
+        "plantName": { "type": "string", "description": "The name given to the plant by the cultivator" },
+        "strainId": { "type": "string", "description": "ID of the specific strain harvested" },
+        "strainName": { "type": "string", "description": "Human-friendly name of the strain" },
+        "yieldGrams": { "type": "integer", "description": "Yield in grams generated by the harvest" },
+        "potencyPct": { "type": "integer", "description": "THC/Wirkstoff potency percentage" },
+        "harvestedAt": { "type": "string", "format": "date-time", "description": "Timestamp when harvest occurred" }
+      },
+      "required": ["id", "userId", "userName", "plantName", "strainId", "strainName", "yieldGrams", "potencyPct", "harvestedAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Secure data scoped to the personal profile of an individual registered cultivator."
+    },
+    "forum_posts/{postId}": {
+      "schema": "Post",
+      "description": "Interactive posts categorized by grow tips, strain reviews, and general topics."
+    },
+    "forum_comments/{commentId}": {
+      "schema": "Comment",
+      "description": "Nested feedback comments corresponding to unique posts."
+    },
+    "notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "System-generated alerts targeting specific users or broadcasting to all growers."
+    },
+    "harvests/{harvestId}": {
+      "schema": "Harvest",
+      "description": "Global public leaderboard entries representing the historic virtual yields of all growers."
+    }
+  }
+}
